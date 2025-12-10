@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="pt-BR" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Controle de Entregas</title>
+  <script src="/_sdk/data_sdk.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      box-sizing: border-box;
+    }
+  </style>
+ </head>
+
+ <body class="h-full">
+  <div id="app" class="h-full w-full overflow-auto bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900">
+
+   <!-- Header -->
+   <header class="bg-slate-800 bg-opacity-60 backdrop-blur-sm shadow-lg border-b border-blue-700">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+     <h1 id="app-title" class="text-3xl font-bold text-white">Controle de Entregas</h1>
+     <p class="text-sm text-blue-300 mt-1">Gerencie seus locais e entregas de forma eficiente</p>
+    </div>
+   </header>
+
+   <!-- Main -->
+   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <!-- Action Bar -->
+    <div class="mb-6 flex flex-wrap gap-3 items-center justify-between bg-slate-800 bg-opacity-60 backdrop-blur-sm p-4 rounded-lg shadow-lg border border-blue-700">
+     <button id="btn-new-location" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-lg font-medium transition-colors shadow-lg">
+      + Novo Local
+     </button>
+
+     <div class="flex gap-2">
+      <button id="filter-all" class="px-4 py-2 rounded-lg font-medium transition-colors bg-blue-600 text-white">Todos</button>
+      <button id="filter-pending" class="px-4 py-2 rounded-lg font-medium transition-colors bg-slate-700 text-gray-300 hover:bg-slate-600">Pendentes</button>
+      <button id="filter-delivered" class="px-4 py-2 rounded-lg font-medium transition-colors bg-slate-700 text-gray-300 hover:bg-slate-600">Concluídos</button>
+     </div>
+    </div>
+
+    <!-- Grid -->
+    <div id="locations-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+
+    <!-- Empty -->
+    <div id="empty-state" class="text-center py-16 hidden">
+     <div class="text-6xl mb-4">📦</div>
+     <h3 id="empty-message" class="text-xl font-semibold text-white mb-2">Nenhum local cadastrado ainda</h3>
+     <p class="text-blue-300 mb-6">Comece adicionando um novo local de entrega</p>
+
+     <button id="btn-new-location-empty" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-lg font-medium transition-colors shadow-lg">
+      + Adicionar Primeiro Local
+     </button>
+    </div>
+   </main>
+
+   <!-- Modal NOVO LOCAL -->
+   <div id="modal-location" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6">
+     <h2 class="text-2xl font-bold text-gray-800 mb-4">Novo Local de Entrega</h2>
+
+     <form id="form-location" class="space-y-4">
+      <div>
+       <label for="location-name" class="block text-sm font-medium text-gray-700 mb-1">Nome do Local</label>
+       <input type="text" id="location-name" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+      </div>
+
+      <div>
+       <label for="location-address" class="block text-sm font-medium text-gray-700 mb-1">Endereço</label>
+       <input type="text" id="location-address" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+      </div>
+
+      <div>
+       <label for="location-phone" class="block text-sm font-medium text-gray-700 mb-1">Telefone (opcional)</label>
+       <input type="tel" id="location-phone" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+      </div>
+
+      <div class="flex gap-3 pt-2">
+       <button type="submit" id="btn-save-location" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg font-medium transition-colors">
+        Salvar Local
+       </button>
+
+       <button type="button" id="btn-cancel-location" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2.5 rounded-lg font-medium transition-colors">
+        Cancelar
+       </button>
+      </div>
+     </form>
+    </div>
+   </div>
+
+   <!-- Modal NOVO ITEM -->
+   <div id="modal-product" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6">
+     <h2 class="text-2xl font-bold text-gray-800 mb-4">Adicionar Item</h2>
+
+     <form id="form-product" class="space-y-4">
+      <input type="hidden" id="product-location-id">
+
+      <div>
+       <label for="item-type" class="block text-sm font-medium text-gray-700 mb-1">Tipo</label>
+       <select id="item-type" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+        <option value="entrega">📦 Entrega</option>
+        <option value="servico">🔧 Serviço</option>
+       </select>
+      </div>
+
+      <div>
+       <label for="product-name" class="block text-sm font-medium text-gray-700 mb-1">Nome do Item</label>
+       <input type="text" id="product-name" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+      </div>
+
+      <div>
+       <label for="company-name" class="block text-sm font-medium text-gray-700 mb-1">Empresa (opcional)</label>
+       <input type="text" id="company-name" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+      </div>
+
+      <div>
+       <label for="company-contact" class="block text-sm font-medium text-gray-700 mb-1">Contato da Empresa</label>
+       <input type="text" id="company-contact" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+      </div>
+
+      <div>
+       <label for="product-description" class="block text-sm font-medium text-gray-700 mb-1">Descrição (opcional)</label>
+       <textarea id="product-description" rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"></textarea>
+      </div>
+
+      <div class="flex gap-3 pt-2">
+       <button type="submit" id="btn-save-product" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg font-medium transition-colors">
+        Adicionar
+       </button>
+
+       <button type="button" id="btn-cancel-product" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2.5 rounded-lg font-medium transition-colors">
+        Cancelar
+       </button>
+      </div>
+
+     </form>
+    </div>
+   </div>
+
+   <!-- Loading -->
+   <div id="loading-overlay" class="fixed inset-0 bg-black bg-opacity-30 hidden items-center justify-center z-50">
+    <div class="bg-white rounded-lg p-6 shadow-xl">
+     <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+     <p class="text-gray-700 mt-4">Processando...</p>
+    </div>
+   </div>
+  </div>
+
+  <!-- SCRIPT COMPLETO -->
+  <script>
+
+    const defaultConfig = {
+      app_title: "Controle de Entregas",
+      empty_state_message: "Nenhum local cadastrado ainda",
+      primary_color: "#2563eb",
+      surface_color: "#1e293b",
+      text_color: "#ffffff",
+      secondary_action_color: "#3b82f6",
+      background_color: "#0f172a"
+    };
+
+    // in-memory fallback (used only if window.dataSdk is not available)
+    let mockCounter = 1;
+
+    function safeSdkCreate(payload) {
+      // If a real dataSdk exists, use it. Otherwise use an in-memory mock so UI can be tested.
+      if (window.dataSdk && typeof window.dataSdk.create === 'function') {
+        return window.dataSdk.create(payload);
+      } else {
+        // create mock record
+        const id = `mock_${mockCounter++}`;
+        const now = new Date().toISOString();
+        const record = {
+          ...payload,
+          __backendId: id,
+          created_at: now,
+          // normalize fields used by renderLocations (support both name and location_name)
+          name: payload.name || payload.location_name || payload.product_name || '',
+          address: payload.address || '',
+          product_name: payload.product_name || '',
+        };
+        allData.push(record);
+        // simulate API response shape
+        return Promise.resolve({ isOk: true, data: record });
+      }
+    }
+
+    function safeSdkQuery(query) {
+      if (window.dataSdk && typeof window.dataSdk.query === 'function') {
+        return window.dataSdk.query(query);
+      } else {
+        // return locations and products from allData grouped similarly
+        const locations = allData.filter(i => i.type === 'location').map(loc => {
+          const products = allData.filter(p => p.type === 'product' && p.location_id === loc.__backendId);
+          return { ...loc, products };
+        });
+        return Promise.resolve({ isOk: true, data: locations });
+      }
+    }
+
+    function safeSdkUpdate(payload) {
+      if (window.dataSdk && typeof window.dataSdk.update === 'function') {
+        return window.dataSdk.update(payload);
+      } else {
+        // find mock and update
+        const idx = allData.findIndex(i => i.__backendId === payload.__backendId || i.__backendId === payload._id);
+        if (idx !== -1) {
+          allData[idx] = { ...allData[idx], ...payload };
+          return Promise.resolve({ isOk: true, data: allData[idx] });
+        }
+        return Promise.resolve({ isOk: false });
+      }
+    }
+
+    function safeSdkDelete(payload) {
+      if (window.dataSdk && typeof window.dataSdk.delete === 'function') {
+        return window.dataSdk.delete(payload);
+      } else {
+        const idx = allData.findIndex(i => i.__backendId === payload.__backendId || i.__backendId === payload._id);
+        if (idx !== -1) {
+          allData.splice(idx, 1);
+          return Promise.resolve({ isOk: true });
+        }
+        return Promise.resolve({ isOk: false });
+      }
+    }
+
+    let allData = []; // will be populated by dataSdk.init or mocks
+    /* =========================================================
+      SISTEMA DE SALVAMENTO (LOCALSTORAGE)
+   ========================================================= */
+
+const STORAGE_KEY = "controle_entregas_data";
+
+// Carrega dados ao abrir
+function loadFromLocalStorage() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    try {
+      allData = JSON.parse(saved);
+      renderLocations();
+    } catch (err) {
+      console.error("Erro ao carregar storage:", err);
+    }
+  }
+}
+
+// Salva sempre que allData mudar
+function saveToLocalStorage() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(allData));
+}
+
+// Intercepta alterações no mock
+function syncLocalChanges() {
+  saveToLocalStorage();
+  renderLocations();
+}
+
+/* Reescreve os métodos MOCK para salvar automaticamente */
+function safeSdkCreate(payload) {
+  if (window.dataSdk && typeof window.dataSdk.create === "function") {
+    return window.dataSdk.create(payload);
+  }
+
+  const id = `mock_${mockCounter++}`;
+  const now = new Date().toISOString();
+
+  const record = {
+    ...payload,
+    __backendId: id,
+    created_at: now,
+  };
+
+  allData.push(record);
+  syncLocalChanges();
+
+  return Promise.resolve({ isOk: true, data: record });
+}
+
+function safeSdkUpdate(payload) {
+  if (window.dataSdk && typeof window.dataSdk.update === "function") {
+    return window.dataSdk.update(payload);
+  }
+
+  const idx = allData.findIndex(
+    (i) => i.__backendId === payload.__backendId || i.__backendId === payload._id
+  );
+
+  if (idx !== -1) {
+    allData[idx] = { ...allData[idx], ...payload };
+    syncLocalChanges();
+    return Promise.resolve({ isOk: true, data: allData[idx] });
+  }
+
+  return Promise.resolve({ isOk: false });
+}
+
+function safeSdkDelete(payload) {
+  if (window.dataSdk && typeof window.dataSdk.delete === "function") {
+    return window.dataSdk.delete(payload);
+  }
+
+  const idx = allData.findIndex(
+    (i) => i.__backendId === payload.__backendId || i.__backendId === payload._id
+  );
+
+  if (idx !== -1) {
+    allData.splice(idx, 1);
+    syncLocalChanges();
+    return Promise.resolve({ isOk: true });
+  }
+
+  return Promise.resolve({ isOk: false });
+}
+
+// Carrega ao iniciar
+window.addEventListener("DOMContentLoaded", loadFromLocalStorage);
+
+    let currentFilter = 'all';
+
+    const dataHandler = {
+      onDataChanged(data) {
+        // normalize incoming data if needed
+        allData = Array.isArray(data) ? data : [];
+        // If incoming items from SDK don't have __backendId, try to map id fields
+        allData = allData.map(item => {
+          if (!item.__backendId) {
+            item.__backendId = item._id || item.id || ('gen_' + Math.random().toString(36).slice(2,9));
+          }
+          return item;
+        });
+        renderLocations();
+      }
+    };
+
+    async function onConfigChange(config) {
+      const appTitle = document.getElementById('app-title');
+      const emptyMessage = document.getElementById('empty-message');
+      const customFont = config.font_family || defaultConfig.font_family;
+      const baseFontStack = 'system-ui, -apple-system, sans-serif';
+      
+      if (appTitle) {
+        appTitle.textContent = config.app_title || defaultConfig.app_title;
+        if (customFont) {
+          appTitle.style.fontFamily = `${customFont}, ${baseFontStack}`;
+        }
+      }
+      
+      if (emptyMessage) {
+        emptyMessage.textContent = config.empty_state_message || defaultConfig.empty_state_message;
+        if (customFont) {
+          emptyMessage.style.fontFamily = `${customFont}, ${baseFontStack}`;
+        }
+      }
+
+      const backgroundColor = config.background_color || defaultConfig.background_color;
+      document.getElementById('app').style.background =
+        `linear-gradient(to bottom right, ${backgroundColor}, #1e3a8a, ${backgroundColor})`;
+    }
+
+    function showLoading() {
+      const overlay = document.getElementById('loading-overlay');
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+    }
+
+    function hideLoading() {
+      const overlay = document.getElementById('loading-overlay');
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
+    }
+
+    function showToast(message, type = 'info') {
+      // small toast implementation
+      const toast = document.createElement('div');
+      toast.className = `fixed bottom-4 right-4 px-6 py-3 rounded-lg shadow-lg z-50 ${
+        type === 'error' ? 'bg-red-500' : 'bg-green-500'
+      } text-white font-medium`;
+      toast.textContent = message;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    function renderLocations() {
+      const container = document.getElementById('locations-container');
+      const emptyState = document.getElementById('empty-state');
+
+      // build UI from allData
+      const locations = allData.filter(item => item.type === 'location');
+
+      if (locations.length === 0) {
+        container.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      const filteredLocations = locations.filter(location => {
+        if (currentFilter === 'all') return true;
+
+        const products = allData.filter(item => item.type === 'product' && item.location_id === location.__backendId);
+
+        if (currentFilter === 'pending') {
+          return products.some(p => !p.delivered);
+        } else if (currentFilter === 'delivered') {
+          return products.length > 0 && products.every(p => p.delivered);
+        }
+        return true;
+      });
+
+      container.innerHTML = filteredLocations.map(location => {
+        const products = allData.filter(item => item.type === 'product' && item.location_id === location.__backendId);
+        const pendingCount = products.filter(p => !p.delivered).length;
+        const deliveredCount = products.filter(p => p.delivered).length;
+
+        // escape values
+        const safe = (s) => (s === null || s === undefined) ? '' : String(s);
+
+        return `
+          <div class="bg-slate-800 bg-opacity-60 backdrop-blur-sm rounded-xl shadow-lg hover:shadow-xl transition-all border border-blue-700 overflow-hidden">
+            <div class="p-5 border-b border-blue-700">
+              <div class="flex justify-between items-start mb-3">
+                <div class="flex-1">
+                  <h3 class="text-xl font-bold text-white mb-1">${safe(location.name || location.location_name)}</h3>
+                  <p class="text-sm text-blue-300 flex items-center gap-1">📍 ${safe(location.address)}</p>
+                  ${location.phone ? `<p class="text-sm text-blue-300 flex items-center gap-1 mt-1">📞 ${safe(location.phone)}</p>` : ''}
+                </div>
+                <button class="btn-delete-location text-gray-400 hover:text-red-400 transition-colors p-1" data-id="${location.__backendId}">
+                  🗑️
+                </button>
+              </div>
+              
+              <div class="flex gap-3 text-sm">
+                <span class="bg-orange-600 bg-opacity-80 text-orange-100 px-3 py-1 rounded-full font-medium">
+                  ⏳ ${pendingCount} pendente${pendingCount !== 1 ? 's' : ''}
+                </span>
+                <span class="bg-green-600 bg-opacity-80 text-green-100 px-3 py-1 rounded-full font-medium">
+                  ✓ ${deliveredCount} concluído${deliveredCount !== 1 ? 's' : ''}
+                </span>
+              </div>
+            </div>
+            
+            <div class="p-5">
+              <div class="mb-4 max-h-64 overflow-y-auto">
+                ${products.length === 0 ? 
+                  '<p class="text-gray-400 text-sm italic text-center py-4">Nenhum item cadastrado</p>' :
+                  products.map(product => {
+                    const icon = product.item_type === 'entrega' ? '📦' : '🔧';
+                    const statusText = product.delivered ? (product.item_type === 'entrega' ? 'Entrega realizada' : 'Serviço realizado') : '';
+                    return `
+                    <div class="flex items-start gap-3 p-3 rounded-lg hover:bg-slate-700 hover:bg-opacity-50 transition-colors mb-2 border border-blue-800">
+                      <input type="checkbox" ${product.delivered ? 'checked' : ''} 
+                        class="checkbox-product mt-1 w-5 h-5 rounded border-blue-600 text-blue-500 focus:ring-blue-500 cursor-pointer" 
+                        data-id="${product.__backendId}">
+                      <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-2 mb-1">
+                          <span class="text-lg">${icon}</span>
+                          <p class="font-medium text-white ${product.delivered ? 'line-through text-gray-400' : ''}">${safe(product.product_name)}</p>
+                        </div>
+                        ${product.company_name ? `<p class="text-sm text-blue-300 ${product.delivered ? 'line-through' : ''}">🏢 ${safe(product.company_name)}</p>` : ''}
+                        ${product.company_contact ? `<p class="text-sm text-blue-300 ${product.delivered ? 'line-through' : ''}">📞 ${safe(product.company_contact)}</p>` : ''}
+                        ${product.description ? `<p class="text-sm text-gray-400 ${product.delivered ? 'line-through' : ''}">${safe(product.description)}</p>` : ''}
+                        ${product.delivered && product.delivered_at ? `<p class="text-xs text-green-400 mt-1">✓ ${statusText} em ${new Date(product.delivered_at).toLocaleDateString('pt-BR')}</p>` : ''}
+                      </div>
+                      <button class="btn-delete-product text-gray-500 hover:text-red-400 transition-colors text-sm" data-id="${product.__backendId}">
+                        ✕
+                      </button>
+                    </div>
+                  `;
+                  }).join('')
+                }
+              </div>
+              
+              <button class="btn-add-product w-full bg-blue-600 bg-opacity-60 hover:bg-blue-600 hover:bg-opacity-80 text-white px-4 py-2.5 rounded-lg font-medium transition-colors border border-blue-500" data-location-id="${location.__backendId}">
+                + Adicionar Item
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Attach listeners to dynamic elements
+      attachEventListeners();
+    }
+
+    function attachEventListeners() {
+      // Add product buttons
+      document.querySelectorAll('.btn-add-product').forEach(btn => {
+        btn.removeEventListener('click', openAddProductFromBtn); // avoid duplicate
+        btn.addEventListener('click', openAddProductFromBtn);
+      });
+
+      // Checkbox delivered toggle
+      document.querySelectorAll('.checkbox-product').forEach(checkbox => {
+        checkbox.removeEventListener('change', toggleDeliveredFromCheckbox);
+        checkbox.addEventListener('change', toggleDeliveredFromCheckbox);
+      });
+
+      // Delete location buttons
+      document.querySelectorAll('.btn-delete-location').forEach(btn => {
+        btn.removeEventListener('click', deleteLocationHandler);
+        btn.addEventListener('click', deleteLocationHandler);
+      });
+
+      // Delete product buttons
+      document.querySelectorAll('.btn-delete-product').forEach(btn => {
+        btn.removeEventListener('click', deleteProductHandler);
+        btn.addEventListener('click', deleteProductHandler);
+      });
+    }
+
+    function openAddProductFromBtn(e) {
+      const locationId = e.currentTarget.dataset.locationId;
+      document.getElementById('product-location-id').value = locationId;
+      document.getElementById('modal-product').classList.remove('hidden');
+      document.getElementById('modal-product').classList.add('flex');
+      // optional: focus first input
+      setTimeout(()=> document.getElementById('product-name').focus(), 50);
+    }
+
+    async function toggleDeliveredFromCheckbox(e) {
+      const productId = e.currentTarget.dataset.id;
+      const product = allData.find(item => item.__backendId === productId);
+      if (!product) return;
+
+      showLoading();
+      try {
+        const updated = {
+          ...product,
+          delivered: e.currentTarget.checked,
+          delivered_at: e.currentTarget.checked ? new Date().toISOString() : null
+        };
+        // ensure identifier present for mock update
+        if (!updated.__backendId && updated._id) updated.__backendId = updated._id;
+        const result = await safeSdkUpdate(updated);
+        if (!result.isOk) {
+          e.currentTarget.checked = !e.currentTarget.checked;
+          showToast('Erro ao atualizar status', 'error');
+        } else {
+          // reflect local change
+          const idx = allData.findIndex(i => i.__backendId === updated.__backendId);
+          if (idx !== -1) allData[idx] = { ...allData[idx], ...updated };
+          renderLocations();
+        }
+      } catch (err) {
+        e.currentTarget.checked = !e.currentTarget.checked;
+        showToast('Erro ao conectar', 'error');
+      } finally {
+        hideLoading();
+      }
+    }
+
+    async function deleteLocationHandler(e) {
+      const locationId = e.currentTarget.dataset.id;
+      const location = allData.find(item => item.__backendId === locationId);
+      if (!location) return;
+
+      // prevent deleting if products exist
+      const products = allData.filter(item => item.type === 'product' && item.location_id === locationId);
+      if (products.length > 0) {
+        showToast('Remova todos os itens antes de excluir o local', 'error');
+        return;
+      }
+
+      if (!confirm('Confirma excluir este local?')) return;
+
+      showLoading();
+      try {
+        const result = await safeSdkDelete(location);
+        if (!result.isOk) {
+          showToast('Erro ao excluir local', 'error');
+        } else {
+          // remove local from allData if mock
+          allData = allData.filter(i => i.__backendId !== locationId);
+          renderLocations();
+        }
+      } catch (err) {
+        showToast('Erro ao excluir', 'error');
+      } finally {
+        hideLoading();
+      }
+    }
+
+    async function deleteProductHandler(e) {
+      const productId = e.currentTarget.dataset.id;
+      const product = allData.find(item => item.__backendId === productId);
+      if (!product) return;
+
+      if (!confirm('Confirma excluir este item?')) return;
+
+      showLoading();
+      try {
+        const result = await safeSdkDelete(product);
+        if (!result.isOk) {
+          showToast('Erro ao excluir item', 'error');
+        } else {
+          allData = allData.filter(i => i.__backendId !== productId);
+          renderLocations();
+        }
+      } catch (err) {
+        showToast('Erro ao excluir item', 'error');
+      } finally {
+        hideLoading();
+      }
+    }
+
+    // Open/close modal handlers (static elements)
+    document.getElementById('btn-new-location').addEventListener('click', () => {
+      document.getElementById('modal-location').classList.remove('hidden');
+      document.getElementById('modal-location').classList.add('flex');
+      setTimeout(()=> document.getElementById('location-name').focus(), 50);
+    });
+
+    document.getElementById('btn-new-location-empty').addEventListener('click', () => {
+      document.getElementById('modal-location').classList.remove('hidden');
+      document.getElementById('modal-location').classList.add('flex');
+      setTimeout(()=> document.getElementById('location-name').focus(), 50);
+    });
+
+    document.getElementById('btn-cancel-location').addEventListener('click', () => {
+      document.getElementById('modal-location').classList.add('hidden');
+      document.getElementById('form-location').reset();
+    });
+
+    document.getElementById('btn-cancel-product').addEventListener('click', () => {
+      document.getElementById('modal-product').classList.add('hidden');
+      document.getElementById('form-product').reset();
+    });
+
+    // SUBMIT - SALVAR LOCAL (robusto: try/catch/finally)
+    document.getElementById('form-location').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const payload = {
+        type: 'location',
+        name: document.getElementById('location-name').value.trim(),
+        address: document.getElementById('location-address').value.trim(),
+        phone: document.getElementById('location-phone').value.trim()
+      };
+
+      showLoading();
+      try {
+        const result = await safeSdkCreate(payload);
+        if (!result.isOk) {
+          showToast('Erro ao cadastrar local', 'error');
+          return;
+        }
+
+        // if SDK returned data with id, normalize and push if mock
+        const created = result.data || {};
+        if (!created.__backendId) {
+          created.__backendId = created._id || created.id || ('gen_' + Math.random().toString(36).slice(2,9));
+        }
+
+        // If using mock, safeSdkCreate already pushed. But to be safe:
+        if (!allData.find(i => i.__backendId === created.__backendId)) {
+          allData.push({ ...payload, __backendId: created.__backendId, created_at: created.created_at || new Date().toISOString() });
+        }
+
+        document.getElementById('modal-location').classList.add('hidden');
+        document.getElementById('form-location').reset();
+        showToast('Local cadastrado com sucesso!', 'success');
+        renderLocations();
+
+      } catch (err) {
+        console.error(err);
+        showToast('Erro ao cadastrar local', 'error');
+      } finally {
+        hideLoading();
+      }
+    });
+
+    // SUBMIT - SALVAR ITEM (robusto)
+    document.getElementById('form-product').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const payload = {
+        type: 'product',
+        location_id: document.getElementById('product-location-id').value,
+        item_type: document.getElementById('item-type').value,
+        product_name: document.getElementById('product-name').value.trim(),
+        company_name: document.getElementById('company-name').value.trim() || null,
+        company_contact: document.getElementById('company-contact').value.trim() || null,
+        description: document.getElementById('product-description').value.trim() || null,
+        delivered: false,
+        delivered_at: null
+      };
+
+      // basic validation
+      if (!payload.location_id) {
+        showToast('Local não selecionado', 'error');
+        return;
+      }
+
+      showLoading();
+      try {
+        const result = await safeSdkCreate(payload);
+        if (!result.isOk) {
+          showToast('Erro ao adicionar item', 'error');
+          return;
+        }
+
+        const created = result.data || {};
+        if (!created.__backendId) {
+          created.__backendId = created._id || created.id || ('gen_' + Math.random().toString(36).slice(2,9));
+        }
+
+        if (!allData.find(i => i.__backendId === created.__backendId)) {
+          allData.push({ ...payload, __backendId: created.__backendId, created_at: created.created_at || new Date().toISOString() });
+        }
+
+        document.getElementById('modal-product').classList.add('hidden');
+        document.getElementById('form-product').reset();
+        showToast('Item adicionado com sucesso!', 'success');
+        renderLocations();
+
+      } catch (err) {
+        console.error(err);
+        showToast('Erro ao adicionar item', 'error');
+      } finally {
+        hideLoading();
+      }
+    });
+
+    // FILTERS
+    document.getElementById('filter-all').addEventListener('click', () => {
+      currentFilter = 'all';
+      renderLocations();
+    });
+
+    document.getElementById('filter-pending').addEventListener('click', () => {
+      currentFilter = 'pending';
+      renderLocations();
+    });
+
+    document.getElementById('filter-delivered').addEventListener('click', () => {
+      currentFilter = 'delivered';
+      renderLocations();
+    });
+
+    // INIT: if dataSdk exposes init, call it and rely on its dataHandler. Otherwise load mock initial data.
+    (async function init() {
+      try {
+        if (window.dataSdk && typeof window.dataSdk.init === 'function') {
+          const initResult = await window.dataSdk.init(dataHandler);
+          if (!initResult || !initResult.isOk) {
+            console.warn('dataSdk.init returned not ok — falling back to query');
+            const q = await safeSdkQuery({ type: 'location' });
+            if (q.isOk) {
+              // flatten: put locations and products into allData for compatibility
+              // If q.data is array of locations with products, map accordingly:
+              if (Array.isArray(q.data)) {
+                allData = [];
+                q.data.forEach(loc => {
+                  const locCopy = { ...loc };
+                  if (!locCopy.__backendId) locCopy.__backendId = locCopy._id || locCopy.id || ('loc_' + Math.random().toString(36).slice(2,9));
+                  allData.push(locCopy);
+                  if (Array.isArray(loc.products)) {
+                    loc.products.forEach(p => {
+                      const pCopy = { ...p };
+                      if (!pCopy.__backendId) pCopy.__backendId = pCopy._id || pCopy.id || ('prod_' + Math.random().toString(36).slice(2,9));
+                      // ensure location_id present
+                      pCopy.location_id = pCopy.location_id || locCopy.__backendId;
+                      allData.push(pCopy);
+                    });
+                  }
+                });
+              }
+            }
+          }
+        } else {
+          // no SDK: optional initial demo data (empty by default)
+          allData = []; // leave empty or add demo items if you want
+        }
+      } catch (err) {
+        console.warn('init error', err);
+      } finally {
+        renderLocations();
+      }
+    })();
+
+  </script>
+
+ </body>
+</html>

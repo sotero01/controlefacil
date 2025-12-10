@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Controle de Entregas</title>
+
+  <!-- Tailwind -->
+  <script src="https://cdn.tailwindcss.com?plugins=forms,typography,aspect-ratio"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: "#2563eb",
+            surface: "#1e293b",
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="bg-gray-900 text-white min-h-full p-6">
+
+  <h1 class="text-3xl font-bold mb-6">Controle de Entregas</h1>
+
+  <!-- Formulário -->
+  <div class="bg-gray-800 p-4 rounded-xl shadow mb-6">
+    <h2 class="text-xl font-semibold mb-3">Adicionar Local</h2>
+
+    <input id="nomeLocal" class="w-full p-2 rounded mb-3 text-black" placeholder="Nome do Local" />
+    <input id="responsavelLocal" class="w-full p-2 rounded mb-3 text-black" placeholder="Responsável" />
+    
+    <button id="btnSalvar" class="bg-primary px-4 py-2 rounded text-white font-semibold w-full">Salvar Local</button>
+  </div>
+
+  <div id="listaLocais" class="space-y-4"></div>
+
+
+  <script>
+    // Carregar dados salvos
+    function carregarLocais() {
+      const dados = localStorage.getItem("locais");
+      return dados ? JSON.parse(dados) : [];
+    }
+
+    // Salvar dados
+    function salvarLocais(lista) {
+      localStorage.setItem("locais", JSON.stringify(lista));
+    }
+
+    // Alternar entrega
+    function marcarEntrega(index) {
+      const lista = carregarLocais();
+      lista[index].entregue = !lista[index].entregue;
+      salvarLocais(lista);
+      renderizar();
+    }
+
+    // Renderizar lista
+    function renderizar() {
+      const lista = carregarLocais();
+      const container = document.getElementById("listaLocais");
+
+      if (lista.length === 0) {
+        container.innerHTML = `<p class='text-gray-400'>Nenhum local cadastrado.</p>`;
+        return;
+      }
+
+      container.innerHTML = lista
+        .map((l, i) => `
+          <div class='bg-gray-800 p-4 rounded-xl shadow flex justify-between items-center'>
+            <div>
+              <p><strong>Local:</strong> ${l.nome}</p>
+              <p><strong>Responsável:</strong> ${l.responsavel}</p>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" ${l.entregue ? "checked" : ""} onclick="marcarEntrega(${i})" />
+                <span>Entregue</span>
+              </label>
+            </div>
+          </div>
+        `)
+        .join("");
+    }
+
+    // Botão salvar
+    document.getElementById("btnSalvar").onclick = () => {
+      const nome = document.getElementById("nomeLocal").value;
+      const responsavel = document.getElementById("responsavelLocal").value;
+
+      if (!nome || !responsavel) {
+        alert("Preencha todos os campos.");
+        return;
+      }
+
+      const lista = carregarLocais();
+      lista.push({ nome, responsavel, entregue: false });
+      salvarLocais(lista);
+      renderizar();
+
+      document.getElementById("nomeLocal").value = "";
+      document.getElementById("responsavelLocal").value = "";
+    };
+
+    renderizar();
+  </script>
+
+</body>
+</html>
